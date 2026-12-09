@@ -83,3 +83,6 @@ export interface SparkStats { available: boolean; generated: string;
   hourly: { hour: number; flights: number; delay_pct: number }[];
   benchmark: Record<string, Record<string, { median_s: number; best_s: number; runs: number }>> }
 export const spark = { stats: () => get<SparkStats>("/api/spark") };
+
+export interface CacheInfo { backend: string; ttl_s: number; hits: number; misses: number; hit_rate: number | null; keys: number; used_memory?: string; redis_version?: string }
+export const cacheApi = { info: () => get<CacheInfo>("/api/cache") };

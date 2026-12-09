@@ -1,13 +1,24 @@
-import { ArrowRight, Database, Gauge, Globe, Layers, Server, Cpu, Download } from "lucide-react";
-import { api } from "../api";
+import { ArrowRight, Database, Globe, Layers, Server, Cpu, Download } from "lucide-react";
+import { api, cacheApi } from "../api";
 import { fmt, useFetch } from "../hooks";
 import { Card, PageHeader, Stat } from "../ui";
+import { TechLogo } from "../logos";
 
-const STACK: [string, string][] = [["PostgreSQL 18", "Warehouse, indexes and materialized views"], ["Python · pandas", "ETL: parse, clean, bulk-load with COPY"], ["scikit-learn", "HistGradientBoosting delay classifier"],
-  ["FastAPI", "Typed REST API, validation, pooled connections"], ["Redis", "Response caching (in-memory fallback)"], ["React + TypeScript", "Multi-page UI, Recharts, Leaflet"], ["OpenSky Network", "Live aircraft positions"], ["Vite", "Fast builds, code-splitting ready"]];
+const STACK: { id: string; name: string; desc: string }[] = [
+  { id: "postgres", name: "PostgreSQL 18", desc: "Warehouse, indexes and materialized views" },
+  { id: "python", name: "Python · pandas", desc: "ETL: parse, clean, bulk-load with COPY" },
+  { id: "spark", name: "Apache Spark", desc: "Parquet data lake, ETL and engine benchmarks" },
+  { id: "sklearn", name: "scikit-learn", desc: "HistGradientBoosting delay classifier" },
+  { id: "fastapi", name: "FastAPI", desc: "Typed REST API, validation, pooled connections" },
+  { id: "redis", name: "Redis", desc: "Response caching (in-memory fallback)" },
+  { id: "docker", name: "Docker", desc: "Runs Redis; Dockerfile for deployment" },
+  { id: "react", name: "React + TypeScript", desc: "Multi-page UI, Recharts, Leaflet" },
+  { id: "vite", name: "Vite", desc: "Fast builds, code-splitting ready" },
+  { id: "radar", name: "adsb.lol · OpenSky", desc: "Live aircraft positions (open ADS-B data)" },
+];
 
 export default function Pipeline() {
-  const s = useFetch(api.summary); const m = useFetch(api.metrics); const h = useFetch(() => fetch("/api/health").then(r => r.json()) as Promise<{ cache: string; model_loaded: boolean }>);
+  const s = useFetch(api.summary); const m = useFetch(api.metrics); const c = useFetch(cacheApi.info); const h = useFetch(() => fetch("/api/health").then(r => r.json()) as Promise<{ cache: string; model_loaded: boolean }>);
   const node = (I: typeof Database, t: string, d: string) => <div className="node"><I size={18} /><b>{t}</b><small>{d}</small></div>;
   return <>
     <PageHeader title="Data Pipeline & Architecture" sub="How the data flows from raw government files to this dashboard." />
@@ -15,7 +26,12 @@ export default function Pipeline() {
     <Card title="Architecture" className="mb"><div className="flow">
       {node(Download, "1 · Ingest", "BTS On-Time zips downloaded per month")}<span className="arr"><ArrowRight /></span>{node(Layers, "2 · Transform", "pandas cleaning & typing")}<span className="arr"><ArrowRight /></span>
       {node(Database, "3 · Store", "PostgreSQL COPY, indexes, materialized views")}<span className="arr"><ArrowRight /></span>{node(Cpu, "4 · Model", "Gradient boosting trained on SQL data")}<span className="arr"><ArrowRight /></span>
-      {node(Server, "5 · Serve", "FastAPI + Redis cache")}<span className="arr"><ArrowRight /></span>{node(Globe, "6 · Visualise", "React dashboard + live OpenSky")}</div></Card>
-    <Card title="Technology stack"><div className="grid g4">{STACK.map(([t, d]) => <div key={t} className="insight"><div className="ic"><Gauge size={18} /></div><div><b>{t}</b><small>{d}</small></div></div>)}</div></Card>
+      {node(Server, "5 · Serve", "FastAPI + Redis cache")}<span className="arr"><ArrowRight /></span>{node(Globe, "6 · Visualise", "React dashboard + live ADS-B")}</div></Card>
+    <Card title="Redis cache (live)" className="mb"><div className="grid g4">
+      <Stat label="Backend" value={c.data ? (c.data.backend === "redis" ? `Redis ${c.data.redis_version ?? ""}` : c.data.backend) : "…"} hint={c.data ? `TTL ${c.data.ttl_s}s` : ""} tone={c.data?.backend === "redis" ? "good" : "warn"} />
+      <Stat label="Cached queries" value={c.data ? fmt(c.data.keys) : "…"} hint={c.data?.used_memory ? `${c.data.used_memory} used` : ""} />
+      <Stat label="Hit rate" value={c.data?.hit_rate != null ? `${c.data.hit_rate}%` : "—"} hint={c.data ? `${fmt(c.data.hits)} hits · ${fmt(c.data.misses)} misses` : ""} />
+      <Stat label="Why" value="Speed" hint="Repeat dashboard queries skip PostgreSQL" /></div></Card>
+    <Card title="Technology stack"><div className="grid g4">{STACK.map(t => <div key={t.id} className="insight"><TechLogo id={t.id} /><div><b>{t.name}</b><small>{t.desc}</small></div></div>)}</div></Card>
   </>;
 }
