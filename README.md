@@ -19,7 +19,7 @@ python src/train.py                       # train and evaluate model -> models/
 python -m uvicorn api:app --app-dir src --port 8000   # dev UI with hot reload: cd frontend; npm run dev
 # open http://localhost:8000   (API docs at /docs)
 ```
-Optional: start Redis on localhost:6379 and the API uses it automatically (`/api/health` shows the active cache).
+Optional: start Redis with `docker compose up -d` (localhost:6379) and the API uses it automatically. `/api/health` shows the active cache and `/api/cache` shows hits, misses and memory.
 
 ## Highlights
 - Idempotent monthly loads with bulk `COPY` (~600k rows/month)
