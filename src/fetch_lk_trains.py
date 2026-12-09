@@ -15,10 +15,13 @@ def text(html):
     t = re.sub(r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", html, flags=re.S); return re.sub(r"\s+", " ", t)
 
 def main():
-    home = requests.get(BASE + "/", headers=UA, timeout=30).text
-    links = sorted({l for l in re.findall(r'href="(/schedule/[^"/]+/[a-z0-9-]+-train-timetable)"', home)})
-    routes = {}
-    for i, path in enumerate(links):
+    pat = r'href="(/schedule/[^"/]+/[a-z0-9-]+-train-timetable)"'; links = set()
+    for page in ("/", "/popular-train-journeys"):  # pages that list route links
+        links |= set(re.findall(pat, requests.get(BASE + page, headers=UA, timeout=30).text)); time.sleep(2)
+    old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
+    routes = old.get("routes", {}); have = {v["source"] for v in routes.values()}   # skip pages already fetched
+    for path in sorted(links):
+        if BASE + path in have: continue
         time.sleep(2); r = requests.get(BASE + path, headers=UA, timeout=30)
         if r.status_code != 200: continue
         t = text(r.text); m = re.search(r"\) ([A-Z][\w .'-]+?) to ([A-Z][\w .'-]+?) (\d{4}-\d\d-\d\d)", t) or re.search(r"([A-Z][\w .'-]+?) to ([A-Z][\w .'-]+?) \d{4}-", t)
