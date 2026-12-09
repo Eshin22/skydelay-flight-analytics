@@ -114,7 +114,7 @@ def _compass(b): return ["N","NE","E","SE","S","SW","W","NW"][int((b + 22.5) // 
 def live_flights(lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-180, le=180), radius_km: int = Query(80, ge=10, le=200)):
     lat, lon = float(lat), float(lon); radius_km = max(10, min(int(radius_km), 200))
     key = (round(lat, 1), round(lon, 1), radius_km)
-    if key in _live and time.time() - _live[key][0] < 15: raw = _live[key][1]
+    if key in _live and time.time() - _live[key][0] < 15: raw, src = _live[key][1], _live[key][2]
     else:
         raw = None; src = None
         try:  # primary: adsb.lol (open ADS-B community data, good coverage incl. South Asia)
@@ -131,9 +131,9 @@ def live_flights(lat: float = Query(..., ge=-90, le=90), lon: float = Query(...,
                 if r.status_code == 429 and raw is None: raise HTTPException(429, "Live data rate limit reached - retry in a minute")
                 r.raise_for_status(); raw = r.json().get("states") or []; src = "opensky"
             except requests.RequestException:
-                if key in _live: raw = _live[key][1]
+                if key in _live: raw, src = _live[key][1], _live[key][2]
                 elif raw is None: raise HTTPException(502, "Live flight feed unavailable")
-        _live[key] = (time.time(), raw)
+        _live[key] = (time.time(), raw, src)
     try: stats = {r["carrier"]: r for r in query("SELECT carrier, delay_pct, cancel_pct FROM mv_carrier_stats")}
     except Exception: stats = {}
     out = []
@@ -155,7 +155,7 @@ def live_flights(lat: float = Query(..., ge=-90, le=90), lon: float = Query(...,
             elevation_deg=round(math.degrees(math.atan2(alt_m, d * 1000)), 1), approaching=toward,
             aircraft_type=st[17] if len(st) > 17 else None, registration=st[18] if len(st) > 18 else None, airline=name, iata=iata, delay_pct=(float(stats[iata]["delay_pct"]) if iata in stats else None)))
     out.sort(key=lambda f: f["dist_km"])
-    return dict(count=len(out), center=dict(lat=lat, lon=lon), radius_km=radius_km, updated=int(time.time()), source="adsb.lol" if raw and len(raw[0]) > 17 else "opensky", flights=out)
+    return dict(count=len(out), center=dict(lat=lat, lon=lon), radius_km=radius_km, updated=int(time.time()), source=src, flights=out)
 
 # ---------------- Drill-down analytics ----------------
 CARRIER_NAMES = {"WN":"Southwest","AA":"American","DL":"Delta","UA":"United","OO":"SkyWest","YX":"Republic","MQ":"Envoy","NK":"Spirit",
