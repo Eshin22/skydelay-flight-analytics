@@ -77,7 +77,7 @@ def predict(f: Flight):
     return dict(delay_probability=round(p, 4), risk="high" if p > .35 else "medium" if p > .2 else "low")
 
 
-# ---------------- Live flights near the user (OpenSky Network) ----------------
+# ---------------- Live flights near the user (adsb.lol, OpenSky fallback) ----------------
 ICAO_AIRLINES = {"UAL":("UA","United"),"DAL":("DL","Delta"),"AAL":("AA","American"),"SWA":("WN","Southwest"),
     "JBU":("B6","JetBlue"),"ASA":("AS","Alaska"),"NKS":("NK","Spirit"),"FFT":("F9","Frontier"),"SKW":("OO","SkyWest"),
     "RPA":("YX","Republic"),"ENY":("MQ","Envoy"),"EDV":("9E","Endeavor"),"AAY":("G4","Allegiant"),"HAL":("HA","Hawaiian"),
@@ -95,6 +95,19 @@ def _bearing(lat1, lon1, lat2, lon2):
     y = math.sin(dl) * math.cos(p2); x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
     return (math.degrees(math.atan2(y, x)) + 360) % 360
 
+def _from_adsblol(ac):
+    """Convert adsb.lol aircraft to OpenSky-style state vectors (units: m, m/s)."""
+    out = []
+    for a in ac:
+        if a.get("lat") is None or a.get("lon") is None: continue
+        ab = a.get("alt_baro"); ground = ab == "ground"
+        alt = None if ground or ab is None else ab * 0.3048
+        ag = a.get("alt_geom"); gs = a.get("gs"); br = a.get("baro_rate")
+        out.append([a.get("hex"), (a.get("flight") or "").strip(), None, None, None, a["lon"], a["lat"], alt, ground,
+                    gs * 0.5144 if gs is not None else None, a.get("track"), br * 0.00508 if br is not None else None,
+                    None, ag * 0.3048 if ag is not None else None, a.get("squawk"), None, None, a.get("t"), a.get("r")])
+    return out
+
 def _compass(b): return ["N","NE","E","SE","S","SW","W","NW"][int((b + 22.5) // 45) % 8]
 
 @app.get("/api/live")
@@ -103,15 +116,23 @@ def live_flights(lat: float = Query(..., ge=-90, le=90), lon: float = Query(...,
     key = (round(lat, 1), round(lon, 1), radius_km)
     if key in _live and time.time() - _live[key][0] < 15: raw = _live[key][1]
     else:
-        dlat = radius_km / 111.0; dlon = radius_km / (111.0 * max(math.cos(math.radians(lat)), 0.1))
-        try:
-            r = requests.get("https://opensky-network.org/api/states/all", timeout=12,
-                params=dict(lamin=lat - dlat, lamax=lat + dlat, lomin=lon - dlon, lomax=lon + dlon))
-            if r.status_code == 429: raise HTTPException(429, "Live data rate limit reached - retry in a minute")
-            r.raise_for_status(); raw = r.json().get("states") or []
-        except requests.RequestException:
-            if key in _live: raw = _live[key][1]
-            else: raise HTTPException(502, "Live flight feed unavailable")
+        raw = None; src = None
+        try:  # primary: adsb.lol (open ADS-B community data, good coverage incl. South Asia)
+            r = requests.get(f"https://api.adsb.lol/v2/point/{lat:.4f}/{lon:.4f}/{min(250, int(radius_km / 1.852) + 1)}",
+                             timeout=10, headers={"User-Agent": "SkyDelay-student-project"})
+            r.raise_for_status(); raw = _from_adsblol(r.json().get("ac") or []); src = "adsb.lol"
+        except (requests.RequestException, ValueError):
+            pass
+        if not raw:  # fallback: OpenSky
+            dlat = radius_km / 111.0; dlon = radius_km / (111.0 * max(math.cos(math.radians(lat)), 0.1))
+            try:
+                r = requests.get("https://opensky-network.org/api/states/all", timeout=12,
+                    params=dict(lamin=lat - dlat, lamax=lat + dlat, lomin=lon - dlon, lomax=lon + dlon))
+                if r.status_code == 429 and raw is None: raise HTTPException(429, "Live data rate limit reached - retry in a minute")
+                r.raise_for_status(); raw = r.json().get("states") or []; src = "opensky"
+            except requests.RequestException:
+                if key in _live: raw = _live[key][1]
+                elif raw is None: raise HTTPException(502, "Live flight feed unavailable")
         _live[key] = (time.time(), raw)
     try: stats = {r["carrier"]: r for r in query("SELECT carrier, delay_pct, cancel_pct FROM mv_carrier_stats")}
     except Exception: stats = {}
@@ -132,9 +153,9 @@ def live_flights(lat: float = Query(..., ge=-90, le=90), lon: float = Query(...,
             vrate=st[11], dist_km=round(d, 1), bearing=round(_bearing(lat, lon, plat, plon)),
             direction=_compass(_bearing(lat, lon, plat, plon)),
             elevation_deg=round(math.degrees(math.atan2(alt_m, d * 1000)), 1), approaching=toward,
-            airline=name, iata=iata, delay_pct=(float(stats[iata]["delay_pct"]) if iata in stats else None)))
+            aircraft_type=st[17] if len(st) > 17 else None, registration=st[18] if len(st) > 18 else None, airline=name, iata=iata, delay_pct=(float(stats[iata]["delay_pct"]) if iata in stats else None)))
     out.sort(key=lambda f: f["dist_km"])
-    return dict(count=len(out), center=dict(lat=lat, lon=lon), radius_km=radius_km, updated=int(time.time()), flights=out)
+    return dict(count=len(out), center=dict(lat=lat, lon=lon), radius_km=radius_km, updated=int(time.time()), source="adsb.lol" if raw and len(raw[0]) > 17 else "opensky", flights=out)
 
 # ---------------- Drill-down analytics ----------------
 CARRIER_NAMES = {"WN":"Southwest","AA":"American","DL":"Delta","UA":"United","OO":"SkyWest","YX":"Republic","MQ":"Envoy","NK":"Spirit",

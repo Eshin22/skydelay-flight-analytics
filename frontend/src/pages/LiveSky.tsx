@@ -27,7 +27,7 @@ function Radar({ flights, radius, sel }: { flights: LiveFlight[]; radius: number
 }
 
 export default function LiveSky() {
-  const [pos, setPos] = useState<[number, number] | null>(CITIES["New York"]); const [radius, setRadius] = useState(80); const [all, setAll] = useState<LiveFlight[]>([]); const [status, setStatus] = useState("");
+  const [pos, setPos] = useState<[number, number] | null>(CITIES["Colombo"]); const [radius, setRadius] = useState(80); const [all, setAll] = useState<LiveFlight[]>([]); const [status, setStatus] = useState("");
   const [sel, setSel] = useState<LiveFlight | null>(null); const [q, setQ] = useState(""); const [minAlt, setMinAlt] = useState(0); const [toward, setToward] = useState(false);
   const load = useCallback(async () => { if (!pos) return; setStatus("Updating…"); try { const d = await api.live(pos[0], pos[1], radius); setAll(d.flights); setStatus(`Updated ${new Date(d.updated * 1000).toLocaleTimeString()}`); } catch (e) { setStatus((e as Error).message); } }, [pos, radius]);
   useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t); }, [load]);
