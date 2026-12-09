@@ -1,0 +1,8 @@
+psycopg2-binary
+pandas
+scikit-learn
+fastapi
+uvicorn
+redis
+joblib
+requests

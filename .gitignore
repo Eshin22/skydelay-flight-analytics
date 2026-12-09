@@ -1,0 +1,13 @@
+data/
+models/*.joblib
+.env
+__pycache__/
+frontend/node_modules/
+frontend/dist/
+data/
+deploy_space/data/
+deploy_space/frontend/
+deploy_space/models/
+deploy_space/src/
+spark-warehouse/
+metastore_db/
