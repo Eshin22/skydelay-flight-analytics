@@ -58,3 +58,12 @@ export const api2 = {
   bestTime: async (b: object) => { const r = await fetch("/api/best-time", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
     const d = await r.json(); if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "Invalid input"); return d as { hour: number; probability: number }[]; },
 };
+
+export interface Leg { route: string; color: string; frm: string; to: string; dep: string; arr: string; stops: number; path: [number, number][] }
+export interface Journey { depart: string; arrive: string; minutes: number; transfers: number; legs: Leg[] }
+export interface Station { id: string; name: string }
+export const transit = {
+  info: () => get<{ network: string; available: boolean }>("/api/transit/info"),
+  stations: (q: string, day: string) => get<Station[]>(`/api/transit/stations?q=${encodeURIComponent(q)}&day=${day}`),
+  journey: (frm: string, to: string, depart: string, day: string) => get<Journey>(`/api/transit/journey?frm=${encodeURIComponent(frm)}&to=${encodeURIComponent(to)}&depart=${depart}&day=${day}`),
+};
