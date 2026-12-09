@@ -224,6 +224,15 @@ def transit_journey(frm: str = Query(..., max_length=20), to: str = Query(..., m
     if not res: raise HTTPException(404, "No route found after that time")
     return res
 
+# ---------------- Sri Lanka direct trains (locally fetched, not redistributed) ----------------
+LK_FILE = ROOT / "data" / "lk" / "trains.json"
+
+@app.get("/api/lk/trains")
+def lk_trains():
+    if not LK_FILE.exists(): return dict(available=False, routes={})
+    d = json.loads(LK_FILE.read_text(encoding="utf-8"))
+    return dict(available=True, source=d["source"], fetched=d["fetched"], routes={k.strip(): v for k, v in d["routes"].items()})
+
 DIST = ROOT / "frontend" / "dist"
 if DIST.exists():  # serve the built React app (run `npm run build` in frontend/)
     app.mount("/", StaticFiles(directory=DIST, html=True), name="ui")
