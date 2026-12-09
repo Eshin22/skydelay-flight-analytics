@@ -12,6 +12,7 @@ try:
     import redis; rds = redis.from_url(REDIS_URL, socket_connect_timeout=1); rds.ping(); CACHE = "redis"
 except Exception:
     rds, CACHE, _mem = None, "memory", {}
+STATS = dict(hits=0, misses=0)
 bundle = joblib.load(ROOT / "models" / "delay_model.joblib") if (ROOT / "models" / "delay_model.joblib").exists() else None
 
 def _jsonable(o):
@@ -22,8 +23,9 @@ def query(sql, params=None):
     key = "q:" + sql + str(params)
     if rds:
         hit = rds.get(key)
-        if hit: return json.loads(hit)
-    elif key in _mem and time.time() - _mem[key][0] < CACHE_TTL: return _mem[key][1]
+        if hit: STATS["hits"] += 1; return json.loads(hit)
+    elif key in _mem and time.time() - _mem[key][0] < CACHE_TTL: STATS["hits"] += 1; return _mem[key][1]
+    STATS["misses"] += 1
     conn = pool.getconn()
     try: rows = pd.read_sql(sql, conn, params=params).to_dict("records")
     except Exception:
@@ -36,6 +38,16 @@ def query(sql, params=None):
 
 @app.get("/api/health")
 def health(): return dict(status="ok", cache=CACHE, model_loaded=bundle is not None)
+@app.get("/api/cache")
+def cache_info():
+    t = STATS["hits"] + STATS["misses"]; out = dict(backend=CACHE, ttl_s=CACHE_TTL, hits=STATS["hits"], misses=STATS["misses"],
+        hit_rate=round(100 * STATS["hits"] / t, 1) if t else None)
+    if rds:
+        try:
+            info = rds.info(); out.update(keys=rds.dbsize(), used_memory=info.get("used_memory_human"), redis_version=info.get("redis_version"))
+        except Exception: out["backend"] = "redis (unreachable)"
+    else: out.update(keys=len(_mem))
+    return out
 @app.get("/api/summary")
 def summary(): return query("SELECT count(*) AS flights, round(100.0*avg((arr_delay>=15)::int) FILTER (WHERE NOT cancelled AND NOT diverted),2) AS delay_pct, round(100.0*avg(cancelled::int),2) AS cancel_pct, count(DISTINCT carrier) AS carriers, count(DISTINCT origin) AS airports, min(flight_date) AS from_date, max(flight_date) AS to_date FROM flights")[0]
 @app.get("/api/carriers")
