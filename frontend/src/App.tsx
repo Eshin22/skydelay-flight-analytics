@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Activity, Building2, Cpu, Home, Moon, Plane, Radar, Route as RouteIcon, Search, Sun, TrainFront, Workflow } from "lucide-react";
+import { Activity, Building2, Cpu, Home, Moon, Plane, Radar, Route as RouteIcon, Search, Sun, Train, TrainFront, Workflow } from "lucide-react";
 import { api, api2 } from "./api";
 import { useFetch } from "./hooks";
 import Overview from "./pages/Overview";
@@ -11,11 +11,12 @@ import Routes_ from "./pages/Routes";
 import Predictor from "./pages/Predictor";
 import Pipeline from "./pages/Pipeline";
 import JourneyPage from "./pages/Journey";
+import LkTrains from "./pages/LkTrains";
 
 const NAV = [
   { to: "/", label: "Overview", icon: Home }, { to: "/live", label: "Live Sky", icon: Radar },
   { to: "/airlines", label: "Airlines", icon: Plane }, { to: "/airports", label: "Airports", icon: Building2 },
-  { to: "/routes", label: "Route Explorer", icon: RouteIcon }, { to: "/predict", label: "Delay Predictor", icon: Cpu }, { to: "/journey", label: "Journey Planner", icon: TrainFront },
+  { to: "/routes", label: "Route Explorer", icon: RouteIcon }, { to: "/predict", label: "Delay Predictor", icon: Cpu }, { to: "/journey", label: "Journey Planner", icon: TrainFront }, { to: "/lk-trains", label: "Sri Lanka Trains", icon: Train },
   { to: "/pipeline", label: "Data Pipeline", icon: Workflow },
 ];
 
@@ -60,7 +61,7 @@ export default function App() {
           <Route path="/" element={<Overview />} /><Route path="/live" element={<LiveSky />} />
           <Route path="/airlines" element={<Airlines />} /><Route path="/airlines/:code" element={<AirlineDetailPage />} />
           <Route path="/airports" element={<Airports />} /><Route path="/airports/:code" element={<AirportDetailPage />} />
-          <Route path="/routes" element={<Routes_ />} /><Route path="/predict" element={<Predictor />} /><Route path="/journey" element={<JourneyPage />} /><Route path="/pipeline" element={<Pipeline />} />
+          <Route path="/routes" element={<Routes_ />} /><Route path="/predict" element={<Predictor />} /><Route path="/journey" element={<JourneyPage />} /><Route path="/lk-trains" element={<LkTrains />} /><Route path="/pipeline" element={<Pipeline />} />
         </Routes></main>
       </div>
       {pal && <Palette onClose={() => setPal(false)} />}

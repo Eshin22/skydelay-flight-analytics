@@ -67,3 +67,8 @@ export const transit = {
   stations: (q: string, day: string) => get<Station[]>(`/api/transit/stations?q=${encodeURIComponent(q)}&day=${day}`),
   journey: (frm: string, to: string, depart: string, day: string) => get<Journey>(`/api/transit/journey?frm=${encodeURIComponent(frm)}&to=${encodeURIComponent(to)}&depart=${depart}&day=${day}`),
 };
+
+export interface LkTrain { dep: string; arr: string; duration: string; ends_at: string; number: string; type: string }
+export interface LkRoute { source: string; trains: LkTrain[]; fares: Record<string, string>; km: number | null }
+export interface LkData { available: boolean; source?: string; fetched?: string; routes: Record<string, LkRoute> }
+export const lk = { trains: () => get<LkData>("/api/lk/trains") };
