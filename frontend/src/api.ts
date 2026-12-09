@@ -72,3 +72,14 @@ export interface LkTrain { dep: string; arr: string; duration: string; ends_at: 
 export interface LkRoute { source: string; trains: LkTrain[]; fares: Record<string, string>; km: number | null }
 export interface LkData { available: boolean; source?: string; fetched?: string; routes: Record<string, LkRoute> }
 export const lk = { trains: () => get<LkData>("/api/lk/trains") };
+
+// ---- Spark statistics ----
+export interface SparkStats { available: boolean; generated: string;
+  meta: { spark_version: string; master: string; cores: number; driver_memory: string; rows: number; parquet_files: number; parquet_mb: number; compression: string; partitioned_by: string; columns: number; postgres_benchmarked: boolean };
+  monthly: { month: number; flights: number; delay_pct: number }[];
+  carriers: { carrier: string; flights: number; delay_pct: number; avg_dep_delay: number }[];
+  origins: { origin: string; flights: number }[];
+  distribution: { bucket: string; flights: number }[];
+  hourly: { hour: number; flights: number; delay_pct: number }[];
+  benchmark: Record<string, Record<string, { median_s: number; best_s: number; runs: number }>> }
+export const spark = { stats: () => get<SparkStats>("/api/spark") };
