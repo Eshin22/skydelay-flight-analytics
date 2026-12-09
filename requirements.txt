@@ -6,3 +6,4 @@ uvicorn
 redis
 joblib
 requests
+pyspark
