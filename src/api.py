@@ -248,6 +248,12 @@ def transit_journey(frm: str = Query(..., max_length=20), to: str = Query(..., m
 # ---------------- Sri Lanka direct trains (locally fetched, not redistributed) ----------------
 LK_FILE = ROOT / "data" / "lk" / "trains.json"
 
+@app.get("/api/spark")
+def spark_stats():
+    f = ROOT / "data" / "spark_stats.json"
+    if not f.exists(): return dict(available=False)
+    return dict(available=True, **json.loads(f.read_text(encoding="utf-8")))
+
 @app.get("/api/lk/trains")
 def lk_trains():
     if not LK_FILE.exists(): return dict(available=False, routes={})
