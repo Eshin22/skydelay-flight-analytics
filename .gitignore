@@ -11,3 +11,4 @@ deploy_space/models/
 deploy_space/src/
 spark-warehouse/
 metastore_db/
+tools/
