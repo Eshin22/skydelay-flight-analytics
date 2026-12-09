@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { MapContainer, TileLayer, Polyline, CircleMarker, Tooltip, useMap } from "react-leaflet";
-import { ArrowRight, Clock, Repeat } from "lucide-react";
+import { ArrowRight, ArrowLeftRight, Clock, Repeat, TrainFront } from "lucide-react";
 import { Journey, Station, transit } from "../api";
 import { useFetch } from "../hooks";
 import { Card, ErrorBox, PageHeader, Stat } from "../ui";
@@ -21,6 +21,10 @@ export default function JourneyPage() {
   const [time, setTime] = useState("08:00"); const [day, setDay] = useState("weekday"); const [res, setRes] = useState<Journey | null>(null); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const go = async () => { if (!a || !b) return; setBusy(true); setErr(""); try { setRes(await transit.journey(a.id, b.id, time, day)); } catch (e) { setRes(null); setErr((e as Error).message); } setBusy(false); };
   const pts = res?.legs.flatMap(l => l.path) ?? [];
+  const swap = () => { setA(b); setB(a); setRes(null); };
+  const now = () => { const d = new Date(); setTime(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`); };
+  const example = async (x: string, y: string) => { const [p, q] = await Promise.all([transit.stations(x, day), transit.stations(y, day)]);
+    if (!p[0] || !q[0]) return; setA(p[0]); setB(q[0]); setErr(""); try { setRes(await transit.journey(p[0].id, q[0].id, time, day)); } catch (e) { setErr((e as Error).message); } };
   return <>
     <PageHeader title="Journey Planner" sub={`Fastest route with transfers on the ${info.data?.network ?? "transit"} network (Connection Scan Algorithm over GTFS timetables).`} />
     {info.data && !info.data.available && <ErrorBox msg="No GTFS feed installed on the server." />}
@@ -28,7 +32,10 @@ export default function JourneyPage() {
       <StationInput label="From" value={a} onPick={setA} day={day} /><StationInput label="To" value={b} onPick={setB} day={day} />
       <div className="field"><label>Depart at</label><input type="time" value={time} onChange={e => setTime(e.target.value)} /></div>
       <div className="field"><label>Service day</label><select value={day} onChange={e => setDay(e.target.value)}><option value="weekday">Weekday</option><option value="saturday">Saturday</option><option value="sunday">Sunday</option></select></div>
-      <button className="btn" disabled={!a || !b || busy} onClick={go}>{busy ? "Searching…" : "Find route"}</button></div></Card>
+      <div style={{ display: "flex", gap: 8 }}><button className="btn ghost" title="Swap stations" onClick={swap}><ArrowLeftRight size={16} /></button><button className="btn ghost" title="Use current time" onClick={now}>Now</button>
+        <button className="btn" style={{ flex: 1 }} disabled={!a || !b || busy} onClick={go}>{busy ? "Searching…" : "Find route"}</button></div></div>
+      <div className="chips" style={{ marginTop: 12 }}><small>Try:</small>{[["Times Sq", "Coney Island"], ["Grand Central", "Flushing-Main"], ["Wall St", "Yankee Stadium"], ["Jamaica", "Bowling Green"]].map(([x, y]) => <span key={x + y} className="chip" onClick={() => example(x, y)}>{x} → {y}</span>)}</div></Card>
+    {!res && !err && <Card><div className="insight"><div className="ic"><TrainFront size={20} /></div><div><b>Plan a trip</b>Choose a start and end station (or tap an example). Results show each leg, transfers and the route on the map.</div></div></Card>}
     {err && <ErrorBox msg={err} />}
     {res && <><div className="grid g3 mb"><Stat label="Travel time" value={`${res.minutes} min`} hint={`${res.depart} → ${res.arrive}`} /><Stat label="Transfers" value={res.transfers} /><Stat label="Legs" value={res.legs.length} /></div>
       <div className="sky"><Card title="Itinerary">{res.legs.map((l, i) => <div key={i} className="fl" style={{ cursor: "default" }}>
