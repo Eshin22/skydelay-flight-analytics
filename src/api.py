@@ -197,6 +197,33 @@ def best_time(b: BestTime):
     pr = bundle["model"].predict_proba(pd.DataFrame(rows)[bundle["features"]])[:, 1]
     return [dict(hour=5 + i, probability=round(float(p), 4)) for i, p in enumerate(pr)]
 
+# ---------------- Transit journey planner (GTFS) ----------------
+import os
+from transit import Planner
+_planners = {}
+GTFS_ZIP = pathlib.Path(os.getenv("GTFS_ZIP", ROOT / "data" / "gtfs" / "nyc.zip"))
+GTFS_NAME = os.getenv("GTFS_NAME", "New York City Subway")
+
+def _planner(day):
+    if not GTFS_ZIP.exists(): raise HTTPException(503, "No GTFS feed installed")
+    if day not in _planners: _planners[day] = Planner(GTFS_ZIP, day)
+    return _planners[day]
+
+@app.get("/api/transit/info")
+def transit_info(): return dict(network=GTFS_NAME, available=GTFS_ZIP.exists())
+
+@app.get("/api/transit/stations")
+def transit_stations(q: str = Query("", max_length=40), day: str = Query("weekday", pattern="^(weekday|saturday|sunday)$")): return _planner(day).stations(q)
+
+@app.get("/api/transit/journey")
+def transit_journey(frm: str = Query(..., max_length=20), to: str = Query(..., max_length=20), depart: str = Query("08:00", pattern="^[0-2][0-9]:[0-5][0-9]$"),
+                    day: str = Query("weekday", pattern="^(weekday|saturday|sunday)$")):
+    p = _planner(day)
+    if frm not in p.names or to not in p.names: raise HTTPException(404, "Unknown station")
+    h, m = depart.split(":"); res = p.journey(frm, to, int(h) * 3600 + int(m) * 60)
+    if not res: raise HTTPException(404, "No route found after that time")
+    return res
+
 DIST = ROOT / "frontend" / "dist"
 if DIST.exists():  # serve the built React app (run `npm run build` in frontend/)
     app.mount("/", StaticFiles(directory=DIST, html=True), name="ui")
